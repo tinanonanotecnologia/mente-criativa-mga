@@ -38,10 +38,34 @@
         { transform: 'translateY(0) scale(1) rotate(0)' }
       ], { duration: 700, easing: 'cubic-bezier(.22,.61,.36,1)' }));
     });
-    import('https://cdn.jsdelivr.net/npm/motion@11/+esm').then(({ animate, inView }) => {
-      document.querySelectorAll('.pillar-card, .service-card, .gallery-card').forEach((card, index) => {
-        inView(card, () => animate(card, { opacity: [0, 1], y: [12, 0] }, { duration: .6, delay: index * .06, easing: [.22, .61, .36, 1] }));
+    const allowTilt = matchMedia('(any-hover:hover) and (any-pointer:fine) and (prefers-reduced-motion:no-preference)');
+    const revealCards = new IntersectionObserver(entries => {
+      const counts = new Map();
+      for (const {target: card, isIntersecting} of entries) {
+        if (!isIntersecting) continue;
+        const group = card.parentElement;
+        const order = counts.get(group) || 0;
+        counts.set(group, order + 1);
+        card.style.setProperty('--delay', Math.min(order, 5) * 95 + 'ms');
+        card.classList.add('card-enter');
+        revealCards.unobserve(card);
+      }
+    }, {threshold: .08});
+    document.querySelectorAll('.pillar-card,.service-card,.gallery-card').forEach(card => {
+      revealCards.observe(card);
+      card.addEventListener('pointermove', event => {
+        if (!allowTilt.matches || event.pointerType === 'touch') return;
+        const rect = card.getBoundingClientRect();
+        const x = (event.clientX - rect.left) / rect.width - .5;
+        const y = (event.clientY - rect.top) / rect.height - .5;
+        card.style.rotate = Math.hypot(x,y) ? (-y) + ' ' + x + ' 0 ' + Math.hypot(x,y)*10 + 'deg' : 'none';
       });
+      const reset = () => card.style.removeProperty('rotate');
+      card.addEventListener('pointerleave', reset);
+      card.addEventListener('pointercancel', reset);
+      allowTilt.addEventListener('change', reset);
+    });
+    import('https://cdn.jsdelivr.net/npm/motion@11/+esm').then(({ animate }) => {
       document.querySelectorAll('.icon-heart').forEach(icon => animate(icon, { scale: [1, 1.08, 1] }, { duration: 2.8, repeat: Infinity, easing: 'ease-in-out' }));
     }).catch(() => {});
   }
